@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+          --bg:       #0f1117;
+          --card:     #171b26;
+          --border:   #1e2232;
+          --accent:   #f59e0b;
+          --blue:     #3b82f6;
+          --green:    #22c55e;
+          --purple:   #a78bfa;
+          --muted:    #4b5263;
+          --sub:      #6b7280;
+          --text:     #e8eaf0;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+        html, body {
+          background: var(--bg);
+          color: var(--text);
+          font-family: 'Inter', sans-serif;
+          min-height: 100vh;
+          overflow-x: hidden;
+          -webkit-font-smoothing: antialiased;
+        }
+
+        /* ════ HEADER ════ */
+        #header {
+          position: sticky; top: 0; z-index: 100;
+          background: var(--bg);
+          border-bottom: 1px solid var(--border);
+          padding: 14px 18px 0;
+        }
+        #headerRow {
+          display: flex; align-items: center; justify-content: space-between;
+          padding-bottom: 14px;
+        }
+        #backBtn {
+          width: 42px; height: 42px;
+          background: var(--card); border: 1px solid var(--border);
+          border-radius: 13px; display: flex; align-items: center;
+          justify-content: center; cursor: pointer; flex-shrink: 0;
+        }
+        #backBtn svg { width: 20px; height: 20px; stroke: var(--sub); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        #headerTitle {
+          font-family: 'Outfit', sans-serif;
+          font-size: 21px; font-weight: 700; color: var(--text); letter-spacing: -.4px;
+        }
+        #yearBadge {
+          font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 700;
+          padding: 6px 14px;
+          background: rgba(245,158,11,.13); color: var(--accent);
+          border: 1px solid rgba(245,158,11,.28); border-radius: 9px;
+        }
+
+        /* MONTH PILLS */
+        #filterScroll {
+          overflow-x: auto; -webkit-overflow-scrolling: touch;
+          scrollbar-width: none; padding-bottom: 14px;
+        }
+        #filterScroll::-webkit-scrollbar { display: none; }
+        #filterRow { display: flex; gap: 8px; width: max-content; }
+        .mPill {
+          padding: 9px 18px; border-radius: 11px;
+          font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500;
+          cursor: pointer; border: 1px solid var(--border); background: var(--card);
+          color: var(--sub); transition: all .15s; white-space: nowrap;
+        }
+        .mPill.active {
+          background: rgba(245,158,11,.15); color: var(--accent);
+          border-color: rgba(245,158,11,.42); font-weight: 700;
+        }
+
+        /* ════ STATS ════ */
+        #statsRow { display: flex; gap: 10px; padding: 14px 18px 0; }
+        .sBrick {
+          flex: 1; background: var(--card); border: 1px solid var(--border);
+          border-radius: 14px; padding: 14px 12px 12px;
+        }
+        .sBrick .sLbl {
+          font-family: 'Inter', sans-serif;
+          font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+          text-transform: uppercase; color: var(--muted); margin-bottom: 5px;
+        }
+        .sBrick .sNum {
+          font-family: 'Outfit', sans-serif;
+          font-size: 28px; font-weight: 800; color: var(--text); line-height: 1;
+        }
+
+        /* ════ HERO ════ */
+        #nextHero {
+          display: none; margin: 14px 18px 0;
+          background: linear-gradient(120deg, rgba(245,158,11,.13), rgba(245,158,11,.04));
+          border: 1px solid rgba(245,158,11,.32); border-radius: 18px;
+          padding: 20px 18px; position: relative; overflow: hidden;
+        }
+        #nextHero::after {
+          content:''; position: absolute; right:-30px; top:-30px;
+          width: 140px; height: 140px; border-radius: 50%;
+          background: radial-gradient(circle, rgba(245,158,11,.16), transparent 70%);
+          pointer-events: none;
+        }
+        #nhChip {
+          font-family: 'Inter', sans-serif;
+          font-size: 10px; font-weight: 700; letter-spacing: 1.8px;
+          text-transform: uppercase; color: var(--accent); margin-bottom: 7px;
+        }
+        #nhName {
+          font-family: 'Outfit', sans-serif;
+          font-size: 24px; font-weight: 800; color: var(--text);
+          letter-spacing: -.4px; line-height: 1.2; max-width: calc(100% - 90px);
+        }
+        #nhDate {
+          font-family: 'Inter', sans-serif;
+          font-size: 14px; font-weight: 500; color: var(--sub); margin-top: 5px;
+        }
+        #nhCountWrap {
+          position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+          text-align: center;
+        }
+        #nhCount {
+          font-family: 'Outfit', sans-serif;
+          font-size: 44px; font-weight: 800; color: var(--accent); line-height: 1;
+        }
+        #nhCountLbl {
+          font-family: 'Inter', sans-serif;
+          font-size: 11px; font-weight: 600; letter-spacing: 1px;
+          text-transform: uppercase; color: var(--sub); margin-top: 3px;
+        }
+
+        /* ════ LIST ════ */
+        #listWrap { padding: 16px 18px 50px; }
+
+        .mSection { margin-bottom: 2px; }
+        .mHeader {
+          display: flex; align-items: center; gap: 10px; padding: 16px 0 9px;
+        }
+        .mHeader .mTitle {
+          font-family: 'Outfit', sans-serif;
+          font-size: 13px; font-weight: 700; letter-spacing: 2.2px;
+          text-transform: uppercase; color: var(--muted);
+        }
+        .mHeader .mLine { flex: 1; height: 1px; background: var(--border); }
+        .mHeader .mBadge {
+          font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600;
+          color: var(--muted); background: var(--card); border: 1px solid var(--border);
+          border-radius: 6px; padding: 3px 9px;
+        }
+
+        /* CARD */
+        .hCard {
+          display: flex; align-items: stretch;
+          background: var(--card); border: 1px solid var(--border);
+          border-radius: 16px; margin-bottom: 10px; overflow: hidden;
+          animation: slideUp .3s ease both;
+        }
+        @keyframes slideUp {
+          from { opacity:0; transform:translateY(10px); }
+          to   { opacity:1; transform:translateY(0); }
+        }
+        .hCard:active { opacity:.7; }
+        .hCard.today    { border-color: rgba(34,197,94,.42); }
+        .hCard.upcoming { border-color: rgba(245,158,11,.32); }
+
+        /* DATE COL */
+        .hDateCol {
+          flex-shrink: 0; width: 72px;
+          display: flex; flex-direction: column;
+          align-items: center; justify-content: center;
+          padding: 18px 0; gap: 2px;
+          border-right: 1px solid var(--border);
+        }
+        .hCard.today    .hDateCol { background: rgba(34,197,94,.05);  border-right-color: rgba(34,197,94,.2);  }
+        .hCard.upcoming .hDateCol { background: rgba(245,158,11,.04); border-right-color: rgba(245,158,11,.18); }
+
+        .hDayNum {
+          font-family: 'Outfit', sans-serif;
+          font-size: 30px; font-weight: 800; line-height: 1;
+        }
+        .hMonTxt {
+          font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600;
+          letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-top: 2px;
+        }
+        .hDowTxt {
+          font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 600;
+          letter-spacing: .5px; text-transform: uppercase;
+          padding: 3px 8px; border-radius: 5px; margin-top: 6px;
+          background: rgba(255,255,255,.05); color: var(--muted);
+        }
+
+        /* BODY COL */
+        .hBody { flex: 1; padding: 15px 15px; min-width: 0; }
+        .hTopRow { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+        .hTitle {
+          font-family: 'Outfit', sans-serif;
+          font-size: 17px; font-weight: 700; color: var(--text);
+          letter-spacing: -.2px; line-height: 1.3; flex: 1;
+        }
+        .hChip {
+          flex-shrink: 0; margin-top: 2px;
+          font-family: 'Inter', sans-serif;
+          font-size: 10px; font-weight: 700; letter-spacing: .6px;
+          text-transform: uppercase; padding: 4px 10px; border-radius: 7px;
+        }
+        .chip-today { background:rgba(34,197,94,.15);  color:#4ade80; border:1px solid rgba(34,197,94,.3);  }
+        .chip-soon  { background:rgba(245,158,11,.13); color:#fbbf24; border:1px solid rgba(245,158,11,.28);}
+
+        .hDesc {
+          font-family: 'Inter', sans-serif;
+          font-size: 13px; font-weight: 400; color: var(--sub);
+          line-height: 1.6; margin-bottom: 11px;
+          display: -webkit-box; -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .hTags { display: flex; gap: 6px; flex-wrap: wrap; }
+        .hTag {
+          font-family: 'Inter', sans-serif;
+          font-size: 10px; font-weight: 700; letter-spacing: .8px;
+          text-transform: uppercase; padding: 4px 10px; border-radius: 6px;
+        }
+        .t-national   { background:rgba(59,130,246,.12);  color:#93c5fd; border:1px solid rgba(59,130,246,.22); }
+        .t-religious  { background:rgba(245,158,11,.11);  color:#fcd34d; border:1px solid rgba(245,158,11,.22); }
+        .t-regional   { background:rgba(34,197,94,.10);   color:#86efac; border:1px solid rgba(34,197,94,.22);  }
+        .t-observance { background:rgba(167,139,250,.10); color:#c4b5fd; border:1px solid rgba(167,139,250,.22);}
+        .t-other      { background:rgba(107,114,128,.10); color:#9ca3af; border:1px solid rgba(107,114,128,.2); }
+
+        /* LOADER / ERROR */
+        #loader {
+          display: flex; flex-direction: column;
+          align-items: center; justify-content: center;
+          padding: 90px 20px; gap: 18px;
+        }
+        .spin {
+          width: 48px; height: 48px;
+          border: 3px solid var(--border); border-top-color: var(--accent);
+          border-radius: 50%; animation: rot .7s linear infinite;
+        }
+        @keyframes rot { to { transform: rotate(360deg); } }
+        #loader p { font-family: 'Inter', sans-serif; font-size: 15px; color: var(--muted); }
+        #errBox {
+          display: none; margin: 20px 18px; padding: 20px; border-radius: 14px;
+          background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.22);
+          font-family: 'Inter', sans-serif; font-size: 14px; color: #fca5a5; line-height: 1.7;
+        }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <div id="headerRow">
+        <div id="backBtn" onclick="history.back()">
+            <svg viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+        </div>
+        <div id="headerTitle">Indian Holidays</div>
+        <div id="yearBadge">2026</div>
+    </div>
+    <div id="filterScroll">
+        <div id="filterRow">
+            <div class="mPill active" onclick="setMonth('all',this)">All</div>
+        </div>
+    </div>
+</div>
+
+<div id="statsRow">
+    <div class="sBrick"><div class="sLbl">Total</div><div class="sNum" id="stTotal">—</div></div>
+    <div class="sBrick"><div class="sLbl">National</div><div class="sNum" id="stNat">—</div></div>
+    <div class="sBrick"><div class="sLbl">Left</div><div class="sNum" id="stLeft">—</div></div>
+</div>
+
+<div id="nextHero">
+    <div id="nhChip">Next Holiday</div>
+    <div id="nhName">—</div>
+    <div id="nhDate">—</div>
+    <div id="nhCountWrap">
+        <div id="nhCount">—</div>
+        <div id="nhCountLbl">days</div>
+    </div>
+</div>
+
+<div id="loader"><div class="spin"></div><p>Loading holidays…</p></div>
+<div id="errBox"></div>
+<div id="listWrap"></div>
+
+<script>
+    const API_KEY = 'JxRnEDhFrWXRMpmaAq7tH1gmmP9vgysl';
+    const YEAR = 2026;
+    const MSHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const MFULL  = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const DOW    = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+    let all = [], activeM = 'all';
+
+    async function load() {
+      try {
+        const r = await fetch(
+          `https://calendarific.com/api/v2/holidays?api_key=${API_KEY}&country=IN&year=${YEAR}&type=national,religious,observance`
+        );
+        const j = await r.json();
+        if (!j.response?.holidays) throw new Error(j.meta?.error_detail || 'Empty response');
+
+        const seen = new Set();
+        all = j.response.holidays
+          .filter(h => { const k = h.name+h.date.iso; return seen.has(k)?false:(seen.add(k),true); })
+          .sort((a,b) => new Date(a.date.iso)-new Date(b.date.iso));
+
+        document.getElementById('loader').style.display = 'none';
+        buildPills();
+        render();
+      } catch(e) {
+        document.getElementById('loader').style.display = 'none';
+        const eb = document.getElementById('errBox');
+        eb.style.display = 'block';
+        eb.innerHTML = `<strong>⚠ Failed to load</strong><br>${e.message}<br>Check internet and try again.`;
+      }
+    }
+
+    function buildPills() {
+      const row = document.getElementById('filterRow');
+      [...new Set(all.map(h => h.date.datetime.month))].sort((a,b)=>a-b).forEach(m => {
+        const p = document.createElement('div');
+        p.className = 'mPill'; p.dataset.m = m; p.textContent = MSHORT[m-1];
+        p.onclick = () => setMonth(m, p);
+        row.appendChild(p);
+      });
+    }
+
+    function setMonth(m, el) {
+      activeM = m;
+      document.querySelectorAll('.mPill').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      render();
+      if (m !== 'all') setTimeout(() => {
+        const s = document.getElementById('sec-'+m);
+        if (s) s.scrollIntoView({behavior:'smooth', block:'start'});
+      }, 60);
+    }
+
+    function render() {
+      const today = new Date(); today.setHours(0,0,0,0);
+
+      const natCnt  = all.filter(h => (h.type||[]).some(t => t.toLowerCase().includes('national'))).length;
+      const leftCnt = all.filter(h => new Date(h.date.iso) >= today).length;
+      document.getElementById('stTotal').textContent = all.length;
+      document.getElementById('stNat').textContent   = natCnt;
+      document.getElementById('stLeft').textContent  = leftCnt;
+
+      const next = all.find(h => new Date(h.date.iso) >= today);
+      if (next) {
+        const diff = Math.round((new Date(next.date.iso)-today)/86400000);
+        document.getElementById('nextHero').style.display = 'block';
+        document.getElementById('nhName').textContent = next.name;
+        document.getElementById('nhDate').textContent = `${MFULL[next.date.datetime.month-1]} ${next.date.datetime.day}, ${YEAR}`;
+        document.getElementById('nhCount').textContent   = diff;
+        document.getElementById('nhCountLbl').textContent = diff === 0 ? 'today!' : 'days';
+      }
+
+      const filtered = activeM === 'all' ? all : all.filter(h => h.date.datetime.month == activeM);
+      const byM = {};
+      filtered.forEach(h => { const m = h.date.datetime.month; (byM[m]=byM[m]||[]).push(h); });
+
+      const wrap = document.getElementById('listWrap');
+      wrap.innerHTML = '';
+      Object.keys(byM).sort((a,b)=>+a-+b).forEach(m => {
+        const sec = document.createElement('div');
+        sec.className = 'mSection'; sec.id = 'sec-'+m;
+        sec.innerHTML = `<div class="mHeader">
+          <span class="mTitle">${MFULL[m-1]}</span>
+          <span class="mLine"></span>
+          <span class="mBadge">${byM[m].length}</span>
+        </div>`;
+        byM[m].forEach((h,i) => sec.appendChild(card(h, today, i)));
+        wrap.appendChild(sec);
+      });
+    }
+
+    function card(h, today, i) {
+      const d    = new Date(h.date.iso);
+      const diff = Math.round((d-today)/86400000);
+      const isToday = diff === 0, isSoon = diff > 0 && diff <= 30;
+
+      const types = (h.type||[]).map(t => t.toLowerCase());
+      const pri = types.find(t=>t.includes('national'))?'national'
+                : types.find(t=>t.includes('religious'))?'religious'
+                : types.find(t=>t.includes('regional'))?'regional'
+                : 'observance';
+
+      const dayClr = isToday ? '#4ade80'
+        : {national:'#60a5fa', religious:'#fcd34d', regional:'#86efac', observance:'#c4b5fd'}[pri];
+
+      const dowStyle = isToday
+        ? 'background:rgba(34,197,94,.15);color:#4ade80;'
+        : 'background:rgba(255,255,255,.05);color:var(--muted);';
+
+      const chip = isToday
+        ? `<div class="hChip chip-today">Today</div>`
+        : isSoon ? `<div class="hChip chip-soon">${diff}d</div>` : '';
+
+      const tags = types.map(t => {
+        const c = t.includes('national')?'t-national':t.includes('religious')?'t-religious':t.includes('regional')?'t-regional':t.includes('observance')?'t-observance':'t-other';
+        return `<span class="hTag ${c}">${t}</span>`;
+      }).join('');
+
+      const el = document.createElement('div');
+      el.className = `hCard${isToday?' today':isSoon?' upcoming':''}`;
+      el.style.animationDelay = (i*0.03)+'s';
+      el.innerHTML = `
+        <div class="hDateCol">
+          <div class="hDayNum" style="color:${dayClr}">${h.date.datetime.day}</div>
+          <div class="hMonTxt">${MSHORT[h.date.datetime.month-1]}</div>
+          <div class="hDowTxt" style="${dowStyle}">${DOW[d.getDay()]}</div>
+        </div>
+        <div class="hBody">
+          <div class="hTopRow">
+            <div class="hTitle">${h.name}</div>${chip}
+          </div>
+          ${h.description ? `<div class="hDesc">${h.description}</div>` : ''}
+          <div class="hTags">${tags}</div>
+        </div>`;
+      return el;
+    }
+
+    load();
+</script>
+</body>
+</html>

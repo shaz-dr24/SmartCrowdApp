@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <script src="crowdData.js"></script>
+    <style>
+        :root {
+            --bg:        #080b10;
+            --surface:   #0e1218;
+            --surface2:  #141920;
+            --border:    rgba(255,255,255,0.06);
+            --border2:   rgba(255,255,255,0.11);
+            --text:      #e2e8f0;
+            --muted:     #4a5568;
+            --muted2:    #2d3748;
+            --accent:    #3b82f6;
+            --accent2:   #1d4ed8;
+            --green:     #10b981;
+            --green-bg:  rgba(16,185,129,0.1);
+            --amber:     #f59e0b;
+            --amber-bg:  rgba(245,158,11,0.1);
+            --red:       #ef4444;
+            --red-bg:    rgba(239,68,68,0.1);
+            --font:      'DM Sans', system-ui, sans-serif;
+            --mono:      'DM Mono', monospace;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        html,body { height:100%; background:var(--bg); color:var(--text); font-family:var(--font); overflow:hidden; }
+        #root { display:flex; flex-direction:column; height:100vh; }
+
+        /* ── HEADER ── */
+        #hdr {
+            flex-shrink:0;
+            display:flex; align-items:center; gap:10px;
+            padding:14px 16px 12px;
+            border-bottom:1px solid var(--border);
+        }
+        #hdrIcon {
+            width:30px; height:30px; border-radius:8px;
+            background:linear-gradient(135deg,#1e40af,#3b82f6);
+            display:flex; align-items:center; justify-content:center;
+            flex-shrink:0;
+        }
+        #hdrIcon svg { width:15px; height:15px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+        #hdrText { flex:1; }
+        #hdrTitle { font-size:14px; font-weight:600; color:var(--text); letter-spacing:-.2px; }
+        #hdrSub { font-size:11px; color:var(--muted); margin-top:1px; font-family:var(--mono); letter-spacing:.5px; }
+
+        /* ── SEARCH ── */
+        #searchWrap {
+            flex-shrink:0;
+            padding:12px 14px 0;
+            position:relative;
+            z-index:600;
+        }
+        #searchField {
+            display:flex; align-items:center; gap:10px;
+            background:var(--surface);
+            border:1px solid var(--border2);
+            border-radius:12px;
+            padding:0 14px;
+            transition:border-color .15s;
+        }
+        #searchField:focus-within { border-color:var(--accent); }
+        #searchField svg { width:16px; height:16px; flex-shrink:0; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:stroke .15s; }
+        #searchField:focus-within svg { stroke:var(--accent); }
+        #searchBox {
+            flex:1; padding:13px 0;
+            background:transparent; border:none; outline:none;
+            font-size:14px; font-family:var(--font); font-weight:400;
+            color:var(--text); caret-color:var(--accent);
+        }
+        #searchBox::placeholder { color:var(--muted); }
+        #clearBtn {
+            display:none; width:20px; height:20px; border-radius:50%;
+            background:var(--muted2); border:none; cursor:pointer;
+            align-items:center; justify-content:center; flex-shrink:0;
+        }
+        #clearBtn svg { width:10px; height:10px; fill:none; stroke:var(--muted); stroke-width:2.5; stroke-linecap:round; }
+        #clearBtn.show { display:flex; }
+
+        /* ── SUGGESTIONS ── */
+        #suggestions {
+            display:none;
+            position:absolute;
+            left:14px; right:14px; top:calc(100% + 6px);
+            background:var(--surface);
+            border:1px solid var(--border2);
+            border-radius:12px;
+            overflow:hidden;
+            z-index:700;
+            box-shadow:0 12px 40px rgba(0,0,0,.7);
+            max-height:240px;
+            overflow-y:auto;
+        }
+        #suggestions::-webkit-scrollbar { width:3px; }
+        #suggestions::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+        .suggItem {
+            display:flex; align-items:center; gap:11px;
+            padding:11px 14px;
+            border-bottom:1px solid var(--border);
+            cursor:pointer;
+            transition:background .1s;
+        }
+        .suggItem:last-child { border:none; }
+        .suggItem:active { background:var(--surface2); }
+        .sIcon { width:30px; height:30px; border-radius:8px; background:var(--surface2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+        .sIcon svg { width:13px; height:13px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+        .sText { flex:1; min-width:0; }
+        .sName { font-size:13.5px; font-weight:500; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .sName b { color:var(--accent); font-weight:600; }
+        .sDist { font-size:11px; color:var(--muted); margin-top:1px; font-family:var(--mono); }
+        .sCrowdPill {
+            font-size:10px; font-weight:600; letter-spacing:.6px;
+            padding:3px 8px; border-radius:20px; flex-shrink:0;
+            font-family:var(--mono);
+        }
+        .sCrowdPill.high { background:var(--red-bg); color:var(--red); }
+        .sCrowdPill.med  { background:var(--amber-bg); color:var(--amber); }
+        .sCrowdPill.low  { background:var(--green-bg); color:var(--green); }
+
+        /* ── EMPTY STATE ── */
+        #emptyState {
+            flex:1; display:flex; flex-direction:column;
+            align-items:center; justify-content:center;
+            padding:24px; text-align:center; gap:0;
+        }
+        .eRing {
+            width:68px; height:68px; border-radius:50%;
+            border:1.5px solid var(--border2);
+            display:flex; align-items:center; justify-content:center;
+            margin-bottom:16px;
+        }
+        .eRing svg { width:28px; height:28px; fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+        .eTitle { font-size:15px; font-weight:500; color:var(--text); margin-bottom:8px; }
+        .eSub { font-size:13px; color:var(--muted); line-height:1.6; max-width:260px; }
+        .eTags { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:16px; }
+        .eTag {
+            font-size:12px; color:var(--muted); padding:5px 11px;
+            border:1px solid var(--border2); border-radius:20px;
+            cursor:pointer; transition:all .15s; font-family:var(--mono);
+        }
+        .eTag:active { background:var(--surface); color:var(--text); border-color:var(--accent); }
+
+        /* ── MAP CARD ── */
+        #mapCard {
+            flex-shrink:0;
+            margin:12px 14px 0;
+            border-radius:14px;
+            overflow:hidden;
+            height:32vh;
+            border:1px solid var(--border2);
+            display:none;
+            position:relative;
+        }
+        #map { width:100%; height:100%; }
+        #mapOverlay {
+            display:none;
+            position:absolute; inset:0;
+            background:rgba(8,11,16,.75);
+            backdrop-filter:blur(3px);
+            align-items:center; justify-content:center;
+            z-index:800; border-radius:14px;
+        }
+        #mapOverlay.show { display:flex; }
+        .spin {
+            width:24px; height:24px; border-radius:50%;
+            border:2.5px solid var(--border2);
+            border-top-color:var(--accent);
+            animation:spin .65s linear infinite;
+        }
+        @keyframes spin { to { transform:rotate(360deg); } }
+
+        /* ── INFO PANEL ── */
+        #infoPanel {
+            flex:1; display:none; flex-direction:column;
+            overflow-y:auto; -webkit-overflow-scrolling:touch;
+            padding:12px 14px 16px; gap:10px;
+        }
+        #infoPanel::-webkit-scrollbar { width:3px; }
+        #infoPanel::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+
+        /* area header */
+        #areaHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+        #areaLeft {}
+        #areaLabel { font-size:10px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; margin-bottom:3px; font-family:var(--mono); }
+        #areaName { font-size:19px; font-weight:600; color:var(--text); letter-spacing:-.3px; line-height:1.2; }
+        #crowdBadge {
+            flex-shrink:0; margin-top:4px;
+            font-size:10px; font-weight:600; letter-spacing:.8px;
+            text-transform:uppercase; padding:5px 11px; border-radius:20px;
+            font-family:var(--mono);
+        }
+        #crowdBadge.high { background:var(--red-bg); color:var(--red); border:1px solid rgba(239,68,68,.2); }
+        #crowdBadge.med  { background:var(--amber-bg); color:var(--amber); border:1px solid rgba(245,158,11,.2); }
+        #crowdBadge.low  { background:var(--green-bg); color:var(--green); border:1px solid rgba(16,185,129,.2); }
+
+        /* stats grid */
+        #statsGrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+        .statCard {
+            background:var(--surface); border:1px solid var(--border);
+            border-radius:12px; padding:12px 14px 11px;
+        }
+        .statCard .sLabel { font-size:10px; color:var(--muted); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:6px; font-family:var(--mono); }
+        .statCard .sVal { font-size:22px; font-weight:600; color:var(--text); letter-spacing:-.7px; line-height:1; }
+        .statCard .sUnit { font-size:11px; color:var(--muted); margin-top:4px; }
+
+        /* meter bar */
+        #meterCard {
+            background:var(--surface); border:1px solid var(--border);
+            border-radius:12px; padding:13px 14px;
+        }
+        #meterLabel { font-size:10px; color:var(--muted); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:10px; font-family:var(--mono); }
+        #meterTrack { height:5px; background:var(--muted2); border-radius:3px; overflow:hidden; }
+        #meterFill { height:100%; border-radius:3px; transition:width .5s cubic-bezier(.4,0,.2,1); }
+        #meterFill.high { background:var(--red); }
+        #meterFill.med  { background:var(--amber); }
+        #meterFill.low  { background:var(--green); }
+        #meterRow { display:flex; justify-content:space-between; margin-top:7px; }
+        #meterMin,#meterMax { font-size:10px; color:var(--muted); font-family:var(--mono); }
+        #meterCurrent { font-size:11px; font-weight:600; font-family:var(--mono); }
+        #meterCurrent.high { color:var(--red); }
+        #meterCurrent.med  { color:var(--amber); }
+        #meterCurrent.low  { color:var(--green); }
+
+        /* summary */
+        #summaryCard {
+            background:var(--surface); border:1px solid var(--border);
+            border-radius:12px; padding:13px 14px;
+        }
+        #summaryCard .sLabel { font-size:10px; color:var(--muted); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:8px; font-family:var(--mono); }
+        #summaryText { font-size:13px; color:#94a3b8; line-height:1.65; }
+
+        /* advice row */
+        #adviceCard {
+            display:none;
+            border-radius:12px; padding:12px 14px;
+            font-size:13px; line-height:1.55; border:1px solid;
+        }
+        #adviceCard.high { background:var(--red-bg); border-color:rgba(239,68,68,.2); color:#fca5a5; }
+        #adviceCard.med  { background:var(--amber-bg); border-color:rgba(245,158,11,.2); color:#fcd34d; }
+        #adviceCard.low  { background:var(--green-bg); border-color:rgba(16,185,129,.2); color:#6ee7b7; }
+        #adviceIcon { font-size:15px; margin-bottom:4px; }
+        #adviceText { font-size:12.5px; line-height:1.55; }
+    </style>
+</head>
+<body>
+<div id="root">
+
+    <!-- HEADER -->
+    <div id="hdr">
+        <div id="hdrIcon">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+        </div>
+        <div id="hdrText">
+            <div id="hdrTitle">CrowdSense</div>
+            <div id="hdrSub">REAL-TIME · TAMIL NADU</div>
+        </div>
+    </div>
+
+    <!-- SEARCH -->
+    <div id="searchWrap">
+        <div id="searchField">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="searchBox" type="text" placeholder="Search any area…"
+                   autocomplete="off" autocorrect="off" spellcheck="false"/>
+            <button id="clearBtn" id="clearBtn">
+                <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <div id="suggestions"></div>
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div id="emptyState">
+        <div class="eRing">
+            <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <div class="eTitle">Search any place in Tamil Nadu</div>
+        <div class="eSub">See live crowd density, weather, and comfort score for any area instantly.</div>
+        <div class="eTags">
+            <div class="eTag" data-q="Tondiarpet">Tondiarpet</div>
+            <div class="eTag" data-q="Anna Nagar">Anna Nagar</div>
+            <div class="eTag" data-q="Perambur">Perambur</div>
+            <div class="eTag" data-q="T Nagar">T Nagar</div>
+            <div class="eTag" data-q="Guindy">Guindy</div>
+        </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="mapCard">
+        <div id="map"></div>
+        <div id="mapOverlay"><div class="spin"></div></div>
+    </div>
+
+    <!-- INFO PANEL -->
+    <div id="infoPanel">
+
+        <div id="areaHeader">
+            <div id="areaLeft">
+                <div id="areaLabel">Searched Area</div>
+                <div id="areaName">—</div>
+            </div>
+            <div id="crowdBadge">—</div>
+        </div>
+
+        <!-- Crowd meter bar -->
+        <div id="meterCard">
+            <div id="meterLabel">Crowd Level</div>
+            <div id="meterTrack"><div id="meterFill" style="width:0%"></div></div>
+            <div id="meterRow">
+                <span id="meterMin">0</span>
+                <span id="meterCurrent">—</span>
+                <span id="meterMax">2000+</span>
+            </div>
+        </div>
+
+        <div id="statsGrid">
+            <div class="statCard">
+                <div class="sLabel">Right Now</div>
+                <div class="sVal" id="sCrowd">—</div>
+                <div class="sUnit">people</div>
+            </div>
+            <div class="statCard">
+                <div class="sLabel">In 2 Hours</div>
+                <div class="sVal" id="sFuture">—</div>
+                <div class="sUnit">predicted</div>
+            </div>
+            <div class="statCard">
+                <div class="sLabel">Temperature</div>
+                <div class="sVal" id="sTemp">—</div>
+                <div class="sUnit" id="sWeath">—</div>
+            </div>
+            <div class="statCard">
+                <div class="sLabel">Comfort</div>
+                <div class="sVal" id="sComfort">—</div>
+                <div class="sUnit">out of 10</div>
+            </div>
+        </div>
+
+        <div id="adviceCard">
+            <div id="adviceIcon"></div>
+            <div id="adviceText"></div>
+        </div>
+
+        <div id="summaryCard">
+            <div class="sLabel">Summary</div>
+            <div id="summaryText">—</div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    var WKEY = '3b7cc9a27aae4468781249e66c974bc6';
+
+    function fetchWeather(lat, lon) {
+      return fetch('https://api.openweathermap.org/data/2.5/weather?lat=' + lat +
+                   '&lon=' + lon + '&appid=' + WKEY + '&units=metric')
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          return { temp: parseFloat(d.main.temp.toFixed(1)), text: d.weather[0].description };
+        })
+        .catch(function() { return { temp: 31, text: 'clear sky' }; });
+    }
+
+    // ── MAP ──
+    var map = null, heat = null, searchMarker = null;
+
+    function initMap(lat, lon) {
+      if (!map) {
+        map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lon], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        heat = L.heatLayer([], {
+          radius: 28, blur: 22, minOpacity: 0.3, maxZoom: 17,
+          gradient: { 0.0:'#10b981', 0.38:'#65a30d', 0.58:'#f59e0b', 0.76:'#ea580c', 1.0:'#ef4444' }
+        }).addTo(map);
+      } else {
+        map.setView([lat, lon], 14);
+      }
+    }
+
+    function buildHeatForArea(centerLat, centerLon) {
+      var pts = [];
+      var range = 0.08;
+      for (var i = 0; i < 9; i++) {
+        for (var j = 0; j < 9; j++) {
+          var nlat = centerLat - range + i * (range * 2 / 8);
+          var nlon = centerLon - range + j * (range * 2 / 8);
+          var c    = getCrowdForCoords(nlat, nlon);
+          var lv   = crowdLevel(c);
+          pts.push([nlat, nlon, lv.heatWeight]);
+        }
+      }
+      var areaCrowd = getCrowdForCoords(centerLat, centerLon);
+      var areaLv    = crowdLevel(areaCrowd);
+      pts.push([centerLat, centerLon, areaLv.heatWeight]);
+      heat.setLatLngs(pts);
+
+      if (searchMarker) map.removeLayer(searchMarker);
+      searchMarker = L.marker([centerLat, centerLon], {
+        icon: L.divIcon({
+          className: '',
+          html: '<div style="width:14px;height:14px;background:#3b82f6;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 4px rgba(59,130,246,.25);"></div>',
+          iconSize: [14, 14], iconAnchor: [7, 7]
+        })
+      }).addTo(map);
+    }
+
+    // ── SEARCH ──
+    var searchBox  = document.getElementById('searchBox');
+    var suggBox    = document.getElementById('suggestions');
+    var clearBtn   = document.getElementById('clearBtn');
+
+    function highlight(name, query) {
+      var idx = name.toLowerCase().indexOf(query.toLowerCase());
+      if (idx < 0) return name;
+      return name.slice(0, idx) +
+             '<b>' + name.slice(idx, idx + query.length) + '</b>' +
+             name.slice(idx + query.length);
+    }
+
+    searchBox.addEventListener('input', function() {
+      var q = this.value.trim();
+      clearBtn.classList.toggle('show', q.length > 0);
+      if (q.length < 2) { suggBox.style.display = 'none'; return; }
+
+      var results = findAreasByQuery(q).slice(0, 7);
+      if (results.length === 0) { suggBox.style.display = 'none'; return; }
+
+      suggBox.innerHTML = results.map(function(a) {
+        var crowd = getCrowdForCoords(a.lat, a.lon);
+        var lv    = crowdLevel(crowd);
+        var pillText = crowd > 1100 ? 'HIGH' : crowd > 600 ? 'MOD' : 'LOW';
+        return '<div class="suggItem"' +
+          ' data-lat="'  + a.lat + '"' +
+          ' data-lon="'  + a.lon + '"' +
+          ' data-name="' + a.n   + '"' +
+          ' data-dist="' + a.d   + '">' +
+          '<div class="sIcon"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></div>' +
+          '<div class="sText">' +
+            '<div class="sName">' + highlight(a.n, q) + '</div>' +
+            '<div class="sDist">' + a.d + '</div>' +
+          '</div>' +
+          '<span class="sCrowdPill ' + lv.cls + '">' + pillText + '</span>' +
+          '</div>';
+      }).join('');
+      suggBox.style.display = 'block';
+    });
+
+    clearBtn.addEventListener('click', function() {
+      searchBox.value = '';
+      clearBtn.classList.remove('show');
+      suggBox.style.display = 'none';
+      searchBox.focus();
+    });
+
+    suggBox.addEventListener('click', function(e) {
+      var item = e.target.closest('.suggItem');
+      if (!item) return;
+      var lat  = parseFloat(item.dataset.lat);
+      var lon  = parseFloat(item.dataset.lon);
+      var name = item.dataset.name;
+      var dist = item.dataset.dist;
+      searchBox.value = name;
+      clearBtn.classList.add('show');
+      suggBox.style.display = 'none';
+      searchBox.blur();
+      loadArea(lat, lon, name + ', ' + dist);
+    });
+
+    // quick-tap suggestion tags
+    document.querySelectorAll('.eTag').forEach(function(tag) {
+      tag.addEventListener('click', function() {
+        var q = this.dataset.q;
+        searchBox.value = q;
+        clearBtn.classList.add('show');
+        var results = findAreasByQuery(q);
+        if (results.length > 0) {
+          var a = results[0];
+          loadArea(a.lat, a.lon, a.n + ', ' + a.d);
+        }
+      });
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!document.getElementById('searchWrap').contains(e.target)) {
+        suggBox.style.display = 'none';
+      }
+    });
+
+    // ── LOAD AREA ──
+    function loadArea(lat, lon, fullName) {
+      document.getElementById('emptyState').style.display  = 'none';
+      document.getElementById('mapCard').style.display     = 'block';
+      document.getElementById('infoPanel').style.display   = 'flex';
+      document.getElementById('mapOverlay').classList.add('show');
+
+      initMap(lat, lon);
+
+      fetchWeather(lat, lon).then(function(wt) {
+        var crowd  = getCrowdForCoords(lat, lon);
+        var future = predictCrowd(crowd);
+        var comf   = comfortScore(crowd, wt.temp);
+        var lv     = crowdLevel(crowd);
+
+        setTimeout(function() {
+          map.invalidateSize();
+          buildHeatForArea(lat, lon);
+        }, 100);
+
+        document.getElementById('mapOverlay').classList.remove('show');
+
+        var shortName = fullName.split(',')[0].trim();
+        document.getElementById('areaName').textContent  = fullName;
+        document.getElementById('sCrowd').textContent    = crowd.toLocaleString();
+        document.getElementById('sFuture').textContent   = future.toLocaleString();
+        document.getElementById('sTemp').textContent     = wt.temp + '\u00b0C';
+        document.getElementById('sWeath').textContent    = wt.text;
+        document.getElementById('sComfort').textContent  = comf;
+
+        // badge
+        var badge = document.getElementById('crowdBadge');
+        badge.className = lv.cls;
+        badge.textContent = crowd > 1100 ? 'HIGH' : crowd > 600 ? 'MODERATE' : 'LOW';
+
+        // meter bar
+        var pct = Math.min(100, Math.round((crowd / 2000) * 100));
+        var meterFill = document.getElementById('meterFill');
+        meterFill.className = lv.cls;
+        meterFill.style.width = pct + '%';
+        var meterCur = document.getElementById('meterCurrent');
+        meterCur.className = lv.cls;
+        meterCur.textContent = crowd.toLocaleString() + ' people';
+
+        // advice card
+        var advice = document.getElementById('adviceCard');
+        var advText = document.getElementById('adviceText');
+        var advIcon = document.getElementById('adviceIcon');
+        advice.style.display = 'block';
+        advice.className = lv.cls;
+        if (crowd > 1100) {
+          advIcon.textContent = '⚠';
+          advText.textContent = 'Very crowded right now. Consider visiting during early morning or late evening for a better experience.';
+        } else if (crowd > 600) {
+          advIcon.textContent = '◎';
+          advText.textContent = 'Moderate activity. Expect some congestion. Crowd may grow in the next hour.';
+        } else {
+          advIcon.textContent = '✓';
+          advText.textContent = 'Great time to visit. Low density means a calm, comfortable experience right now.';
+        }
+
+        // summary
+        var sumEl = document.getElementById('summaryText');
+        if (crowd > 1100) {
+          sumEl.textContent = shortName + ' is highly congested with ' + crowd.toLocaleString() +
+            ' people currently. Density is expected to reach ' + future.toLocaleString() + ' in 2 hours. Comfort score is ' + comf + '/10.';
+        } else if (crowd > 600) {
+          sumEl.textContent = shortName + ' has moderate footfall of ' + crowd.toLocaleString() +
+            ' people. Predicted to see ' + future.toLocaleString() + ' people within 2 hours. Weather is ' + wt.temp + '°C, ' + wt.text + '.';
+        } else {
+          sumEl.textContent = shortName + ' is calm with only ' + crowd.toLocaleString() +
+            ' people. An excellent time to visit — comfort score is ' + comf + '/10. Weather: ' + wt.temp + '°C, ' + wt.text + '.';
+        }
+      });
+    }
+</script>
+</body>
+</html>

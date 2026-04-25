@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <!-- ★ SHARED CROWD DATABASE -->
+    <script src="crowdData.js"></script>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html, body {
+          height:100%;
+          background:#0f1117;
+          color:#e8eaf0;
+          font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
+          overflow:hidden;
+        }
+        #root { display:flex; flex-direction:column; height:100vh; }
+
+        #topBar {
+          flex-shrink:0;
+          padding:10px 16px 8px;
+          background:#0f1117;
+          border-bottom:1px solid #1a1d28;
+        }
+        #topBarText { font-size:13px; font-weight:600; color:#6b7280; letter-spacing:.3px; }
+        #topBarText span { color:#e8eaf0; }
+
+        #mapCard {
+          flex-shrink:0;
+          margin:10px 14px 0;
+          border-radius:14px;
+          overflow:hidden;
+          height:36vh;
+          border:1px solid #1e2030;
+          box-shadow:0 2px 16px rgba(0,0,0,.5);
+          position:relative;
+        }
+        #map { width:100%; height:100%; }
+
+        #flowCanvas {
+          position:absolute;
+          top:0; left:0;
+          width:100%; height:100%;
+          pointer-events:none;
+          z-index:450;
+        }
+
+        #flowBadge {
+          display:none;
+          position:absolute;
+          bottom:8px; left:8px;
+          background:rgba(15,17,23,.82);
+          backdrop-filter:blur(4px);
+          border:1px solid #1e2232;
+          border-radius:8px;
+          padding:5px 10px;
+          font-size:11px;
+          color:#e8eaf0;
+          z-index:460;
+          max-width:65%;
+          line-height:1.4;
+        }
+        #flowBadge .fArrow { color:#f59e0b; font-weight:700; }
+
+        #panel {
+          flex:1;
+          overflow-y:auto;
+          -webkit-overflow-scrolling:touch;
+          padding:12px 14px 0;
+          display:flex;
+          flex-direction:column;
+          gap:8px;
+        }
+
+        #locSubLabel { font-size:10px; letter-spacing:1.8px; color:#4b5263; text-transform:uppercase; margin-bottom:2px; }
+        #locRow { display:flex; align-items:center; justify-content:space-between; }
+        #locName { font-size:21px; font-weight:700; color:#e8eaf0; letter-spacing:-.4px; }
+        #statusTag {
+          display:none; font-size:10px; font-weight:700; letter-spacing:1.2px;
+          text-transform:uppercase; padding:4px 10px; border-radius:6px;
+        }
+        #statusTag.high { background:rgba(220,38,38,.15); color:#ef4444; border:1px solid rgba(220,38,38,.25); }
+        #statusTag.med  { background:rgba(202,138,4,.15);  color:#eab308; border:1px solid rgba(202,138,4,.25); }
+        #statusTag.low  { background:rgba(22,163,74,.15);  color:#22c55e; border:1px solid rgba(22,163,74,.25); }
+
+        #flowCard {
+          display:none;
+          background:#171b26;
+          border:1px solid #1e2232;
+          border-radius:12px;
+          padding:11px 13px;
+          flex-shrink:0;
+        }
+        #flowCardTitle {
+          font-size:9.5px;
+          letter-spacing:1.3px;
+          text-transform:uppercase;
+          color:#4b5263;
+          margin-bottom:6px;
+        }
+        #flowCardRows { display:flex; flex-direction:column; gap:5px; }
+        .flowRow { display:flex; align-items:center; gap:8px; font-size:12px; }
+        .flowDot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+        .flowDot.red { background:#ef4444; }
+        .flowDot.yellow { background:#eab308; }
+        .flowDot.green { background:#22c55e; }
+        .flowText { color:#cbd5e1; line-height:1.4; }
+        .flowTime { color:#4b5263; font-size:11px; margin-left:auto; flex-shrink:0; }
+
+        #statsGrid { display:none; grid-template-columns:1fr 1fr; gap:8px; }
+        .sc { background:#171b26; border:1px solid #1e2232; border-radius:12px; padding:13px 13px 11px; }
+        .sc .slabel { font-size:9.5px; color:#4b5263; letter-spacing:1.2px; text-transform:uppercase; margin-bottom:5px; }
+        .sc .sval { font-size:23px; font-weight:700; color:#e8eaf0; letter-spacing:-.8px; line-height:1; }
+        .sc .sunit { font-size:11px; color:#4b5263; margin-top:3px; }
+
+        #alertBox {
+          display:none; border-radius:10px; padding:12px 14px;
+          font-size:13px; color:#cbd5e1; line-height:1.55;
+          border:1px solid #1e2232; background:#171b26;
+        }
+
+        #safeBtn {
+          display:none; width:100%; padding:17px; border:none;
+          font-size:15px; font-weight:600; cursor:pointer;
+          background:#dc2626; color:#fff; margin-top:auto; flex-shrink:0;
+        }
+        #safeBtn:active { opacity:.82; }
+
+        #loadMsg { font-size:13px; color:#4b5263; text-align:center; padding:20px 0; }
+
+        #overlay {
+          display:none; position:fixed; inset:0;
+          background:rgba(0,0,0,.6); z-index:9000; align-items:flex-end;
+        }
+        #overlay.open { display:flex; }
+        #sheet {
+          background:#171b26; border:1px solid #1e2232;
+          border-radius:18px 18px 0 0; width:100%;
+          max-height:72vh; display:flex; flex-direction:column;
+          animation:slideUp .25s ease;
+        }
+        @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+        #sheetPull { width:32px; height:4px; background:#2a2d3e; border-radius:2px; margin:14px auto 14px; flex-shrink:0; }
+        #sheetHeader { padding:0 18px 14px; flex-shrink:0; }
+        #sheetSubLabel { font-size:10px; letter-spacing:1.8px; text-transform:uppercase; color:#22c55e; margin-bottom:4px; }
+        #sheetTitle { font-size:18px; font-weight:700; color:#e8eaf0; }
+        #sheetDivider { height:1px; background:#1e2232; flex-shrink:0; }
+        #sheetBody { overflow-y:auto; flex:1; }
+        .sRow {
+          display:flex; justify-content:space-between; align-items:center;
+          padding:12px 18px; border-bottom:1px solid #1a1d2a; font-size:13px;
+        }
+        .sRow:last-child { border:none; }
+        .sRowKey { color:#4b5263; }
+        .sRowVal { font-weight:600; color:#e8eaf0; }
+        .sRowVal.g { color:#22c55e; }
+        #sheetBtns { display:flex; gap:10px; padding:14px 18px 24px; flex-shrink:0; border-top:1px solid #1e2232; background:#171b26; }
+        #btnClose { flex:1; padding:14px; border:1px solid #1e2232; border-radius:10px; background:transparent; color:#6b7280; font-size:14px; cursor:pointer; }
+        #btnNav { flex:2.5; padding:14px; border:none; border-radius:10px; background:#1d4ed8; color:#fff; font-size:14px; font-weight:600; cursor:pointer; }
+    </style>
+</head>
+<body>
+<div id="root">
+    <div id="topBar">
+        <div id="topBarText">Your current location <span>→</span></div>
+    </div>
+
+    <div id="mapCard">
+        <div id="map"></div>
+        <canvas id="flowCanvas"></canvas>
+        <div id="flowBadge"></div>
+    </div>
+
+    <div id="panel">
+        <div>
+            <div id="locSubLabel">Current Location</div>
+            <div id="locRow">
+                <div id="locName">Detecting…</div>
+                <div id="statusTag"></div>
+            </div>
+        </div>
+
+        <div id="loadMsg">Getting your GPS location…</div>
+
+        <div id="flowCard">
+            <div id="flowCardTitle">Crowd Movement Prediction</div>
+            <div id="flowCardRows"></div>
+        </div>
+
+        <div id="statsGrid">
+            <div class="sc">
+                <div class="slabel">Current Crowd</div>
+                <div class="sval" id="sCrowd">—</div>
+                <div class="sunit">people</div>
+            </div>
+            <div class="sc">
+                <div class="slabel">Next 2 Hours</div>
+                <div class="sval" id="sFuture">—</div>
+                <div class="sunit">predicted</div>
+            </div>
+            <div class="sc">
+                <div class="slabel">Temperature</div>
+                <div class="sval" id="sTemp">—</div>
+                <div class="sunit" id="sWeath">—</div>
+            </div>
+            <div class="sc">
+                <div class="slabel">Comfort</div>
+                <div class="sval" id="sComfort">—</div>
+                <div class="sunit">out of 10</div>
+            </div>
+        </div>
+
+        <div id="alertBox"></div>
+        <button id="safeBtn">Move to Safe Place</button>
+    </div>
+</div>
+
+<div id="overlay">
+    <div id="sheet">
+        <div id="sheetPull"></div>
+        <div id="sheetHeader">
+            <div id="sheetSubLabel">Safe Zone Found</div>
+            <div id="sheetTitle">—</div>
+        </div>
+        <div id="sheetDivider"></div>
+        <div id="sheetBody"></div>
+        <div id="sheetBtns">
+            <button id="btnClose">Cancel</button>
+            <button id="btnNav">Open in Google Maps</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const WKEY = '3b7cc9a27aae4468781249e66c974bc6';
+
+    // ─────────────────────────────────────────────────────────
+    // MAP
+    // ─────────────────────────────────────────────────────────
+    const map = L.map('map',{zoomControl:true}).setView([13.0827,80.2707],13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    const heat = L.heatLayer([],{
+      radius:26, blur:22, minOpacity:0.3, maxZoom:17,
+      gradient:{0.0:'#16a34a',0.38:'#65a30d',0.58:'#ca8a04',0.76:'#ea580c',1.0:'#b91c1c'}
+    }).addTo(map);
+
+    let userLat=null, userLon=null;
+
+    const USER_SCATTER=[
+      [0.0018, 0.0009,0.95],[-0.0012,0.0021,0.88],[0.0031,-0.0007,0.90],
+      [-0.0006,-0.0018,0.93],[0.0007,0.0025,0.85],[-0.0028,0.0006,0.87],
+      [0.0022,0.0019,0.91],[-0.0015,-0.0022,0.84],[0.0005,-0.0031,0.89],
+      [0.0034,0.0011,0.82],[-0.0009,0.0035,0.86],[0.0013,-0.0024,0.83],
+    ];
+
+    function buildHeat(){
+      const pts=[];
+      const b=map.getBounds();
+      const latR=b.getNorth()-b.getSouth(), lonR=b.getEast()-b.getWest();
+      for(let i=0;i<9;i++){
+        for(let j=0;j<9;j++){
+          const lat=b.getSouth()+(i+0.5)*latR/9;
+          const lon=b.getWest() +(j+0.5)*lonR/9;
+          // ★ USE SHARED FUNCTION
+          const c=getCrowdForCoords(lat,lon);
+          const lv=crowdLevel(c);
+          pts.push([lat,lon,lv.heatWeight]);
+        }
+      }
+      if(userLat!==null && b.contains([userLat,userLon])){
+        pts.push([userLat,userLon,1.0]);
+        USER_SCATTER.forEach(([dlat,dlon,int])=>pts.push([userLat+dlat,userLon+dlon,int]));
+      }
+      heat.setLatLngs(pts);
+    }
+
+    setTimeout(buildHeat,300);
+    map.on('moveend',buildHeat);
+    setInterval(buildHeat,45000);
+
+    // ─────────────────────────────────────────────────────────
+    // FLOW ARROW ENGINE
+    // ─────────────────────────────────────────────────────────
+    const canvas  = document.getElementById('flowCanvas');
+    const ctx     = canvas.getContext('2d');
+    let flowPhase = 0;
+
+    function flowVector(lat, lon, step) {
+      const cN = getCrowdForCoords(lat+step, lon);
+      const cS = getCrowdForCoords(lat-step, lon);
+      const cE = getCrowdForCoords(lat, lon+step);
+      const cW = getCrowdForCoords(lat, lon-step);
+      const dx = cW - cE;
+      const dy = cS - cN;
+      const mag = Math.sqrt(dx*dx + dy*dy);
+      if(mag < 1) return null;
+      return { dx: dx/mag, dy: dy/mag, mag };
+    }
+
+    function drawArrow(x, y, angle, length, alpha){
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.fillStyle   = '#f59e0b';
+      ctx.lineWidth   = 1.5;
+      ctx.lineCap     = 'round';
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(-length/2, 0);
+      ctx.lineTo(length/2 - 4, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(length/2, 0);
+      ctx.lineTo(length/2 - 6, -3.5);
+      ctx.lineTo(length/2 - 6,  3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderFlow(){
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      canvas.width  = w;
+      canvas.height = h;
+      ctx.clearRect(0,0,w,h);
+      if(!userLat) return;
+      const b    = map.getBounds();
+      const latR = b.getNorth()-b.getSouth();
+      const lonR = b.getEast() -b.getWest();
+      const step = 0.008;
+      for(let i=1; i<6; i++){
+        for(let j=1; j<6; j++){
+          const lat = b.getNorth() - i*(latR/6);
+          const lon = b.getWest()  + j*(lonR/6);
+          const fv  = flowVector(lat, lon, step);
+          if(!fv || fv.mag < 50) continue;
+          const pt  = map.latLngToContainerPoint([lat, lon]);
+          const screenAngle = Math.atan2(-fv.dy, fv.dx);
+          const c   = getCrowdForCoords(lat, lon);
+          const lv  = crowdLevel(c);
+          if(lv.heatWeight < 0.25) continue;
+          const offset = (flowPhase * 18) % 18 - 9;
+          const px = pt.x + Math.cos(screenAngle) * offset;
+          const py = pt.y + Math.sin(screenAngle) * offset;
+          const phaseFade = Math.abs(Math.sin(flowPhase * Math.PI));
+          const alpha = 0.35 + lv.heatWeight * 0.45 * phaseFade;
+          drawArrow(px, py, screenAngle, 22, alpha);
+        }
+      }
+    }
+
+    let flowAnimId = null;
+    function startFlowAnim(){
+      if(flowAnimId) return;
+      function tick(){
+        flowPhase = (flowPhase + 0.018) % 1;
+        renderFlow();
+        flowAnimId = requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    map.on('moveend', ()=> renderFlow());
+    map.on('zoomend', ()=> renderFlow());
+
+    // ─────────────────────────────────────────────────────────
+    // CROWD MOVEMENT PREDICTION
+    // ─────────────────────────────────────────────────────────
+    function angleToDirName(angle){
+      const deg = (angle * 180 / Math.PI + 360) % 360;
+      if(deg < 22.5 || deg >= 337.5) return 'East';
+      if(deg < 67.5)  return 'Northeast';
+      if(deg < 112.5) return 'North';
+      if(deg < 157.5) return 'Northwest';
+      if(deg < 202.5) return 'West';
+      if(deg < 247.5) return 'Southwest';
+      if(deg < 292.5) return 'South';
+      return 'Southeast';
+    }
+
+    const LANDMARKS = {
+      'North':     'Vyasarpadi area',
+      'Northeast': 'Tondiarpet direction',
+      'East':      'Washermanpet area',
+      'Southeast': 'Royapuram direction',
+      'South':     'Perambur area',
+      'Southwest': 'Kolathur direction',
+      'West':      'Anna Nagar area',
+      'Northwest': 'Villivakkam direction',
+    };
+
+    function buildFlowPrediction(lat, lon){
+      const step = 0.01;
+      const userFV = flowVector(lat, lon, step);
+      const slots = [
+        { label:'Now',          minutesAhead:0   },
+        { label:'In 30 min',    minutesAhead:30  },
+        { label:'In 1 hour',    minutesAhead:60  },
+        { label:'In 2 hours',   minutesAhead:120 },
+      ];
+      const predictions = slots.map(slot=>{
+        const t = slot.minutesAhead / 60;
+        const nlat = lat + (userFV ? userFV.dy * t * step * 3 : 0);
+        const nlon  = lon + (userFV ? userFV.dx * t * step * 3 : 0);
+        // ★ USE SHARED FUNCTION
+        const futureCrowd = Math.max(80, Math.min(2000,
+          getCrowdForCoords(nlat, nlon) + Math.round(Math.sin(t) * 80)
+        ));
+        const angle = userFV ? Math.atan2(userFV.dy, userFV.dx) : 0;
+        const dir   = userFV ? angleToDirName(angle) : 'Stable';
+        const landmark = LANDMARKS[dir] || dir;
+        return { label:slot.label, crowd:futureCrowd, dir, landmark, minutesAhead:slot.minutesAhead };
+      });
+
+      const card = document.getElementById('flowCard');
+      const rows = document.getElementById('flowCardRows');
+      card.style.display = 'block';
+      rows.innerHTML = predictions.map(p=>{
+        const dotClass = p.crowd>1100?'red':p.crowd>600?'yellow':'green';
+        const arrow = p.minutesAhead===0 ? '' :
+          `<span style="color:#f59e0b;font-size:11px;"> → ${p.dir} (${p.landmark})</span>`;
+        return `<div class="flowRow">
+          <div class="flowDot ${dotClass}"></div>
+          <div class="flowText">${p.label}: <b>${p.crowd.toLocaleString()}</b> people${arrow}</div>
+          <div class="flowTime">${p.minutesAhead===0?'current':'+'+p.minutesAhead+'m'}</div>
+        </div>`;
+      }).join('');
+
+      const badge = document.getElementById('flowBadge');
+      const mainDir = userFV ? angleToDirName(Math.atan2(userFV.dy, userFV.dx)) : null;
+      if(mainDir && userFV && userFV.mag > 50){
+        badge.style.display = 'block';
+        badge.innerHTML = `Crowd moving <span class="fArrow">→ ${mainDir}</span><br>towards ${LANDMARKS[mainDir]||mainDir}`;
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // APIs
+    // ─────────────────────────────────────────────────────────
+    async function fetchWeather(lat,lon){
+      try{
+        const r=await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${WKEY}&units=metric`);
+        const d=await r.json();
+        return{temp:+d.main.temp.toFixed(1),text:d.weather[0].description};
+      }catch{return{temp:31,text:'clear sky'};}
+    }
+    async function fetchPlace(lat,lon){
+      try{
+        const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+        const d=await r.json();
+        return d.address.suburb||d.address.neighbourhood||d.address.town||d.address.city||'Nearby Area';
+      }catch{return'Nearby Area';}
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // SAFE ZONE
+    // ─────────────────────────────────────────────────────────
+    let safeZone=null;
+    const SAFE_ANGLES=[0,0.52,1.05,1.57,2.09,2.62,3.14,3.67,4.19,4.71,5.24,5.76,0.26,0.79,1.32,1.85,2.37,2.90,3.44,3.97];
+    const SAFE_DISTS =[0.025,0.028,0.022,0.031,0.027,0.024,0.029,0.026,0.023,0.030,0.028,0.025,0.032,0.021,0.027,0.024,0.030,0.026,0.023,0.029];
+
+    async function computeSafeZone(lat,lon){
+      let best=null,bestC=9999;
+      SAFE_ANGLES.forEach((angle,i)=>{
+        const dist=SAFE_DISTS[i];
+        const nlat=lat+Math.cos(angle)*dist, nlon=lon+Math.sin(angle)*dist;
+        // ★ USE SHARED FUNCTION
+        const c=getCrowdForCoords(nlat,nlon);
+        if(c<bestC){bestC=c;best={lat:nlat,lon:nlon,crowd:c};}
+      });
+      const[wt,pl]=await Promise.all([fetchWeather(best.lat,best.lon),fetchPlace(best.lat,best.lon)]);
+      best.weather=wt; best.placeName=pl;
+      // ★ USE SHARED FUNCTIONS
+      best.future=predictCrowd(best.crowd);
+      best.comfort=comfortScore(best.crowd,wt.temp);
+      L.marker([best.lat,best.lon],{
+        icon:L.divIcon({className:'',
+          html:'<div style="width:11px;height:11px;background:#16a34a;border-radius:50%;border:2px solid #fff;box-shadow:0 0 7px rgba(22,163,74,.9);"></div>',
+          iconSize:[11,11],iconAnchor:[5,5]})
+      }).addTo(map).bindPopup('Safe: '+pl);
+      return best;
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // UI HELPERS
+    // ─────────────────────────────────────────────────────────
+    function showBadge(c){
+      const el=document.getElementById('statusTag'); el.style.display='block';
+      const lv=crowdLevel(c); // ★ USE SHARED FUNCTION
+      el.className=lv.cls;
+      el.textContent=lv.label.toUpperCase();
+    }
+    function showAlert(c,wtext){
+      const el=document.getElementById('alertBox'); el.style.display='block';
+      const rain=wtext&&(wtext.includes('rain')||wtext.includes('storm'));
+      if(c>1100) el.textContent='High crowd density ('+c.toLocaleString()+' people). Moving to a quieter location is recommended.'+(rain?' Rain expected — find shelter.':'');
+      else if(c>600) el.textContent='Moderate crowd ('+c.toLocaleString()+' people).'+(rain?' Light rain expected.':' Area is manageable.');
+      else el.textContent='Area is clear — only '+c.toLocaleString()+' people. Comfortable to stay.';
+    }
+    function srow(k,v,cls){return`<div class="sRow"><span class="sRowKey">${k}</span><span class="sRowVal ${cls||''}">${v}</span></div>`;}
+
+    // ─────────────────────────────────────────────────────────
+    // MAIN
+    // ─────────────────────────────────────────────────────────
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      userLat=pos.coords.latitude; userLon=pos.coords.longitude;
+      map.setView([userLat,userLon],15);
+
+      // ★ USE SHARED FUNCTIONS — same result as search.html for same coords
+      const crowd  = getCrowdForCoords(userLat, userLon);
+      const future = predictCrowd(crowd);
+
+      L.marker([userLat,userLon],{
+        icon:L.divIcon({className:'',
+          html:'<div style="width:15px;height:15px;background:#3b82f6;border-radius:50%;border:3px solid #fff;box-shadow:0 0 12px rgba(59,130,246,.8);"></div>',
+          iconSize:[15,15],iconAnchor:[7,7]})
+      }).addTo(map);
+
+      const[wt,pl]=await Promise.all([fetchWeather(userLat,userLon),fetchPlace(userLat,userLon)]);
+      const comf=comfortScore(crowd,wt.temp); // ★ USE SHARED FUNCTION
+
+      document.getElementById('loadMsg').style.display='none';
+      document.getElementById('locName').textContent=pl;
+      document.getElementById('sCrowd').textContent=crowd.toLocaleString();
+      document.getElementById('sFuture').textContent=future.toLocaleString();
+      document.getElementById('sTemp').textContent=wt.temp+'°C';
+      document.getElementById('sWeath').textContent=wt.text;
+      document.getElementById('sComfort').textContent=comf;
+      document.getElementById('statsGrid').style.display='grid';
+      document.getElementById('safeBtn').style.display='block';
+
+      showBadge(crowd);
+      showAlert(crowd,wt.text);
+      buildHeat();
+      startFlowAnim();
+      buildFlowPrediction(userLat,userLon);
+
+      safeZone=await computeSafeZone(userLat,userLon);
+
+    },err=>{
+      document.getElementById('loadMsg').textContent='Location access denied. Please enable GPS.';
+    },{enableHighAccuracy:true,timeout:15000});
+
+    // Tiny crowd drift ±5 every 30s — uses shared getCrowdForCoords as base
+    setInterval(()=>{
+      if(userLat>0){
+        const base = getCrowdForCoords(userLat, userLon);
+        const drift = Math.round((Math.random()-0.5)*10);
+        const c = base + drift;
+        const future = predictCrowd(c);
+        document.getElementById('sCrowd').textContent=c.toLocaleString();
+        document.getElementById('sFuture').textContent=future.toLocaleString();
+        showBadge(c);
+        showAlert(c,document.getElementById('sWeath').textContent);
+      }
+    },30000);
+
+    // ─────────────────────────────────────────────────────────
+    // SHEET HANDLERS
+    // ─────────────────────────────────────────────────────────
+    document.getElementById('safeBtn').onclick=function(){
+      if(!safeZone)return;
+      document.getElementById('sheetTitle').textContent=safeZone.placeName;
+      document.getElementById('sheetBody').innerHTML=
+        srow('Place',safeZone.placeName,'g')+
+        srow('Current Crowd',safeZone.crowd.toLocaleString()+' people','g')+
+        srow('Next 2 Hours',safeZone.future.toLocaleString()+' people','')+
+        srow('Weather',safeZone.weather.temp+'°C, '+safeZone.weather.text,'')+
+        srow('Comfort',safeZone.comfort+' / 10','');
+      document.getElementById('overlay').classList.add('open');
+    };
+    document.getElementById('btnClose').onclick=()=>document.getElementById('overlay').classList.remove('open');
+    document.getElementById('overlay').onclick=function(e){if(e.target===this)this.classList.remove('open');};
+    document.getElementById('btnNav').onclick=function(){
+      if(!safeZone)return;
+      window.location.href='https://www.google.com/maps/dir/?api=1&destination='+safeZone.lat+','+safeZone.lon+'&travelmode=walking';
+      document.getElementById('overlay').classList.remove('open');
+    };
+</script>
+</body>
+</html>
